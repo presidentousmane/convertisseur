@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Convertisseur de devises — Pro</title>
+  <meta name="description" content="Convertisseur de devises avec API temps réel (Frankfurter), mise en cache, mode sombre, validation et design pro." />
+  <link rel="preconnect" href="https://api.frankfurter.app" crossorigin>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --muted: #8a93b2;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --accent-3: #f59e0b;
+      --accent-4: #ef4444;
+      --text: #e6e9f4;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .3);
+      --radius: 18px;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1020;
+      --panel: #121933;
+      --muted: #8a93b2;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --accent-3: #f59e0b;
+      --accent-4: #ef4444;
+      --text: #e6e9f4;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --shadow: 0 8px 24px rgba(15, 23, 42, .08);
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      gap: 2rem;
+      padding: 24px;
+      background:
+        radial-gradient(1200px 1200px at 10% -20%, rgba(79, 140, 255, .18), transparent 60%),
+        radial-gradient(900px 900px at 110% 120%, rgba(34, 197, 94, .12), transparent 50%), var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+
+    .app {
+      width: min(720px, 100%);
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(18px, 3.2vw, 28px);
+      border: 1px solid rgba(255, 255, 255, .06);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title {
+      font-size: clamp(20px, 2.2vw, 28px);
+      font-weight: 800;
+      letter-spacing: .2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media(min-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      border: 1px solid rgba(148, 163, 184, .25);
+      background: rgba(255, 255, 255, .04);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      outline: none;
+      transition: .2s border-color, .2s box-shadow;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(79, 140, 255, .18);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .swap-btn {
+      align-self: end;
+      height: 44px;
+      width: 44px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, .25);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform .12s ease;
+    }
+
+    .swap-btn:active {
+      transform: scale(.96);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: none;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, .06);
+      color: var(--text);
+      transition: filter .2s, transform .08s ease-in-out;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn.convert {
+      background: linear-gradient(135deg, var(--accent), #6aa5ff);
+    }
+
+    .btn.reset {
+      background: linear-gradient(135deg, var(--accent-3), #f7b84b);
+    }
+
+    .btn.exit {
+      background: linear-gradient(135deg, var(--accent-4), #f87171);
+    }
+
+    .result {
+      margin-top: 16px;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(148, 163, 184, .25);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 18px;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .result small {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+    }
+
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .state {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(79, 140, 255, .18);
+      color: #cfe0ff;
+      border: 1px solid rgba(79, 140, 255, .35);
+      white-space: nowrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    footer {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app" role="application" aria-label="Convertisseur de devises">
+    <div class="header">
+      <div>
+        <div class="title">
+          Currency Converter
+          <button id="themeToggle" class="btn" type="button" title="Basculer le thème">🌙/☀️</button>
+        </div>
+        <div class="sub">Taux actualisés via API, avec mise en cache locale (1 h)</div>
+      </div>
+      <span id="apiStatus" class="badge" aria-live="polite">Initialisation…</span>
+    </div>
+
+    <form id="form" autocomplete="off">
+      <div class="grid">
+        <div>
+          <label for="amount">Montant</label>
+          <input id="amount" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="Ex. 100" required />
+        </div>
+        <div>
+          <label for="dateRate">Date du taux (optionnel)</label>
+          <input id="dateRate" name="dateRate" type="date" max="" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <div>
+          <label for="from">De</label>
+          <select id="from" name="from" required></select>
+        </div>
+        <button type="button" id="swap" class="swap-btn" title="Inverser">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3-3m-3 3 3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <div>
+          <label for="to">À</label>
+          <select id="to" name="to" required></select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn convert">Convert</button>
+        <button type="button" id="reset" class="btn reset">Reset</button>
+        <button type="button" id="exit" class="btn exit">Exit</button>
+        <span id="state" class="state" aria-live="polite"></span>
+      </div>
+
+      <div id="result" class="result" aria-live="polite">
+        <span id="resultText" class="code">Entrez un montant et choisissez les devises.</span>
+        <small id="meta" class="hidden"></small>
+      </div>
+    </form>
+
+    <footer>
+      Source API : Frankfurter (Banque centrale européenne). Ce convertisseur ne remplace pas les taux de votre banque.
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const API_BASE = 'https://api.frankfurter.app';
+      const CACHE_TTL_MS = 60 * 60 * 1000; // 1h
+      const THEME_KEY = 'fx.theme';
+      const PREFS_KEY = 'fx.prefs';
+
+      const els = {
+        form: document.getElementById('form'),
+        amount: document.getElementById('amount'),
+        dateRate: document.getElementById('dateRate'),
+        from: document.getElementById('from'),
+        to: document.getElementById('to'),
+        swap: document.getElementById('swap'),
+        reset: document.getElementById('reset'),
+        exit: document.getElementById('exit'),
+        themeToggle: document.getElementById('themeToggle'),
+        resultText: document.getElementById('resultText'),
+        meta: document.getElementById('meta'),
+        state: document.getElementById('state'),
+        apiStatus: document.getElementById('apiStatus'),
+      };
+
+      // Limiter la date max à aujourd'hui
+      els.dateRate.max = new Date().toISOString().slice(0, 10);
+
+      // --- Helpers
+      function formatCurrency(value, currency) {
+        try {
+          return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 6 }).format(value);
+        } catch {
+          // Fallback si la devise n'est pas supportée par Intl.NumberFormat
+          const n = Number(value);
+          const txt = Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 6 }) : String(value);
+          return `${txt} ${currency}`;
+        }
+      }
+
+      const qs = (obj) => new URLSearchParams(obj).toString();
+
+      function setStatus(text, ok = true) {
+        els.apiStatus.textContent = text;
+        els.apiStatus.style.background = ok ? 'rgba(34,197,94,.18)' : 'rgba(239,68,68,.18)';
+        els.apiStatus.style.color = ok ? '#c9fdd7' : '#ffd2d2';
+        els.apiStatus.style.border = `1px solid ${ok ? 'rgba(34,197,94,.35)' : 'rgba(239,68,68,.45)'}`;
+      }
+
+      function setState(text) { els.state.textContent = text || ''; }
+
+      function setResult(text, meta) {
+        els.resultText.textContent = text;
+        if (meta) { els.meta.textContent = meta; els.meta.classList.remove('hidden'); }
+        else { els.meta.classList.add('hidden'); }
+      }
+
+      function cacheGet(key) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          const { data, ts } = JSON.parse(raw);
+          if (Date.now() - ts > CACHE_TTL_MS) return null;
+          return data;
+        } catch {
+          return null;
+        }
+      }
+
+      function cacheSet(key, data) {
+        try { localStorage.setItem(key, JSON.stringify({ data, ts: Date.now() })); } catch { }
+      }
+
+      // --- Thème (dark / light)
+      const root = document.documentElement;
+      function applyTheme(t) { root.setAttribute('data-theme', t); }
+      (function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        applyTheme(saved || (prefersLight ? 'light' : 'dark'));
+      })();
+      els.themeToggle.addEventListener('click', () => {
+        const cur = root.getAttribute('data-theme');
+        const next = cur === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        localStorage.setItem(THEME_KEY, next);
+      });
+
+      // --- API
+      async function getCurrencies() {
+        const cacheKey = 'fx.currencies';
+        let cached = cacheGet(cacheKey);
+        // Purge si cache corrompu
+        if (cached && (typeof cached !== 'object' || Object.keys(cached).length < 2)) {
+          localStorage.removeItem(cacheKey);
+          cached = null;
+        }
+        if (cached) return cached;
+        const res = await fetch(`${API_BASE}/currencies`);
+        if (!res.ok) throw new Error('Impossible de récupérer la liste des devises');
+        const data = await res.json();
+        cacheSet(cacheKey, data);
+        return data;
+      }
+
+      async function convert(amount, from, to, date) {
+        const params = { from, to, amount: Number(amount) };
+        const path = date ? `/${date}` : '/latest';
+        const url = `${API_BASE}${path}?${qs(params)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Erreur API de conversion');
+        const json = await res.json();
+        const out = json && json.rates ? json.rates[to] : undefined;
+        if (typeof out !== 'number') throw new Error('Réponse API inattendue');
+        const unit = (json && typeof json.amount === 'number' && json.amount !== 0)
+          ? (out / json.amount)
+          : NaN; // si amount=0, on évite NaN/Infinity
+        return { amountOut: out, unitRate: unit, info: json };
+      }
+
+      function populateSelect(select, data, selected) {
+        const entries = Object.entries(data).sort((a, b) => a[0].localeCompare(b[0]));
+        select.innerHTML = '';
+        for (const [code, name] of entries) {
+          const opt = document.createElement('option');
+          opt.value = code;
+          opt.textContent = `${code} — ${name}`;
+          select.appendChild(opt);
+        }
+        if (selected && data[selected]) select.value = selected;
+      }
+
+      function swap() {
+        const a = els.from.value;
+        const b = els.to.value;
+        els.from.value = b;
+        els.to.value = a;
+        savePrefs();
+      }
+
+      function hardReset() {
+        els.amount.value = '';
+        els.dateRate.value = '';
+        setResult('Entrez un montant et choisissez les devises.');
+        setState('');
+      }
+
+      function savePrefs() {
+        cacheSet(PREFS_KEY, { from: els.from.value, to: els.to.value });
+      }
+
+      function loadPrefs() {
+        return cacheGet(PREFS_KEY) || {};
+      }
+
+      async function init() {
+        try {
+          setStatus('Connexion API…');
+          const currencies = await getCurrencies();
+          const prefs = loadPrefs();
+          // valeurs par défaut si pas de préférences
+          const defFrom = prefs.from && currencies[prefs.from] ? prefs.from : 'USD';
+          const defTo = prefs.to && currencies[prefs.to] ? prefs.to : 'EUR';
+          populateSelect(els.from, currencies, defFrom);
+          populateSelect(els.to, currencies, defTo);
+          setStatus('API OK');
+        } catch (e) {
+          console.error(e);
+          setStatus('API indisponible', false);
+          setResult('Impossible de charger les devises. Vérifiez votre connexion internet.');
+        }
+      }
+
+      // --- Events
+      els.swap.addEventListener('click', () => swap());
+      els.from.addEventListener('change', savePrefs);
+      els.to.addEventListener('change', savePrefs);
+
+      els.reset.addEventListener('click', () => hardReset());
+
+      els.exit.addEventListener('click', () => {
+        // Tentative de fermer l'onglet (fonctionne seulement si ouvert par script)
+        window.close();
+        // Sinon, navigation vers une page neutre
+        setTimeout(() => { window.location.href = 'about:blank'; }, 100);
+      });
+
+      els.form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const amount = parseFloat(els.amount.value);
+        const from = els.from.value;
+        const to = els.to.value;
+        const date = els.dateRate.value || undefined;
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          setResult('Veuillez saisir un montant strictement supérieur à 0.');
+          return;
+        }
+        if (!from || !to) {
+          setResult('Les devises ne sont pas encore chargées. Réessayez.');
+          return;
+        }
+        if (from === to) {
+          setResult('Choisissez deux devises différentes.');
+          return;
+        }
+
+        try {
+          setState('Conversion en cours…');
+          const { amountOut, unitRate, info } = await convert(amount, from, to, date);
+          const text = `${formatCurrency(amount, from)} = ${formatCurrency(amountOut, to)}`;
+          let meta = '';
+          if (info && info.date) {
+            meta = Number.isFinite(unitRate)
+              ? `Taux du ${info.date} • 1 ${from} = ${unitRate.toFixed(6)} ${to}`
+              : `Taux du ${info.date}`;
+          }
+          setResult(text, meta);
+          setState('');
+        } catch (err) {
+          console.error(err);
+          setResult('Échec de la conversion. Réessayez.');
+          setState('');
+        }
+      });
+
+      init();
+    })();
+  </script>
+
+</body>
+
+</html>
